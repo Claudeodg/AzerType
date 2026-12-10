@@ -9,6 +9,11 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD}
     volumes:
       - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   microservice:
     build: ./MicroService
@@ -18,8 +23,10 @@ services:
     build: ./customerapi
     restart: unless-stopped
     depends_on:
-      - mysql
-      - microservice
+      mysql:
+        condition: service_healthy
+      microservice:
+        condition: service_started
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:mysql://mysql:3306/customerapi
@@ -39,7 +46,7 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
-      - caddy_data:/data
+      - caddy_data:/data   
     depends_on:
       - customerapi
 
